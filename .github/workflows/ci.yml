@@ -142,3 +142,36 @@ jobs:
           path: |
             trivy-fs-report.sarif
             trivy-image-report.sarif
+
+  dast-zap-scan:
+    name: OWASP ZAP Dinamik Güvenlik Taraması (DAST)
+    runs-on: ubuntu-latest
+    needs: trivy-scan
+
+    steps:
+      - name: Depo kodunu indir
+        uses: actions/checkout@v4
+
+      - name: Docker imajını derle
+        run: docker build -t secureflow:dast .
+
+      - name: Konteyneri arka planda başlat ve sağlık kontrolü yap
+        run: |
+          docker run -d --name secureflow-app -p 8080:8080 secureflow:dast
+          for i in {1..15}; do
+            if curl -fsS http://localhost:8080/health > /dev/null; then
+              echo "Servis hazir!"
+              break
+            fi
+            sleep 1
+          done
+
+      - name: OWASP ZAP Baseline DAST Taraması
+        uses: zaproxy/action-baseline@0c19d792a384304304088a1e7216913517488022 # v0.14.0
+        with:
+          target: "http://172.17.0.1:8080/health"
+          cmd_options: "-a"
+
+      - name: Test konteynerini temizle
+        if: always()
+        run: docker rm -f secureflow-app || true

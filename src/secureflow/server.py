@@ -1,0 +1,56 @@
+"""SecureFlow yerleşik HTTP API sunucusu (DAST doğrulaması için)."""
+
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import json
+import os
+
+
+class SecureFlowHandler(BaseHTTPRequestHandler):
+    """Güvenlik başlıkları sertleştirilmiş HTTP istek işleyicisi."""
+
+    def _set_security_headers(self, status_code: int = 200) -> None:
+        self.send_response(status_code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        # OWASP ZAP güvenlik başlığı kontrolleri
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'none'; frame-ancestors 'none'",
+        )
+        self.send_header("Permissions-Policy", "geolocation=(), microphone=()")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+
+    def do_GET(self) -> None:  # noqa: N802
+        if self.path == "/health":
+            self._set_security_headers(200)
+            payload = {"status": "healthy", "service": "secureflow-api"}
+            self.wfile.write(json.dumps(payload).encode("utf-8"))
+        elif self.path == "/scan-status":
+            self._set_security_headers(200)
+            payload = {
+                "pipeline": "SecureFlow DevSecOps",
+                "security_gates": ["gitleaks", "pytest", "sonarqube", "trivy", "zap"],
+            }
+            self.wfile.write(json.dumps(payload).encode("utf-8"))
+        else:
+            self._set_security_headers(404)
+            payload = {"error": "Not Found"}
+            self.wfile.write(json.dumps(payload).encode("utf-8"))
+
+    def log_message(self, format: str, *args: object) -> None:
+        """Standart erişim loglarını temiz tut."""
+        return
+
+
+def run_server(host: str = "0.0.0.0", port: int = 8080) -> None:
+    server = HTTPServer((host, port), SecureFlowHandler)
+    print(f"SecureFlow API sunucusu {host}:{port} adresinde dinleniyor...")
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    bind_host = os.getenv("SECUREFLOW_HOST", "0.0.0.0")
+    bind_port = int(os.getenv("SECUREFLOW_PORT", "8080"))
+    run_server(host=bind_host, port=bind_port)

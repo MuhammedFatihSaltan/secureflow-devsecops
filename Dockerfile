@@ -27,5 +27,7 @@ RUN useradd --create-home --shell /bin/bash appuser && \
     chown -R appuser:appuser /app
 USER appuser
 
-# Varsayılan doğrulama komutu
-CMD ["python", "-c", "import secureflow; print('SecureFlow container calisiyor!')"]
+EXPOSE 8080
+
+# Uygulama web servisini başlat
+CMD ["python", "-m", "secureflow.server"]
