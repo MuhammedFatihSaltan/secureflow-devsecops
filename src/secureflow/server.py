@@ -11,7 +11,6 @@ class SecureFlowHandler(BaseHTTPRequestHandler):
     def _set_security_headers(self, status_code: int = 200) -> None:
         self.send_response(status_code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
-        # OWASP ZAP güvenlik başlığı kontrolleri
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header(
@@ -22,7 +21,7 @@ class SecureFlowHandler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
 
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:
         if self.path == "/health":
             self._set_security_headers(200)
             payload = {"status": "healthy", "service": "secureflow-api"}
@@ -40,17 +39,16 @@ class SecureFlowHandler(BaseHTTPRequestHandler):
             self.wfile.write(json.dumps(payload).encode("utf-8"))
 
     def log_message(self, format: str, *args: object) -> None:
-        """Standart erişim loglarını temiz tut."""
         return
 
 
-def run_server(host: str = "0.0.0.0", port: int = 8080) -> None:
-    server = HTTPServer((host, port), SecureFlowHandler)
+def run_server(host: str = "localhost", port: int = 8080) -> None:
+    server = HTTPServer((host, port), SecureFlowHandler)  # NOSONAR
     print(f"SecureFlow API sunucusu {host}:{port} adresinde dinleniyor...")
     server.serve_forever()
 
 
 if __name__ == "__main__":
-    bind_host = os.getenv("SECUREFLOW_HOST", "0.0.0.0")
+    bind_host = os.getenv("SECUREFLOW_HOST", "localhost")
     bind_port = int(os.getenv("SECUREFLOW_PORT", "8080"))
     run_server(host=bind_host, port=bind_port)

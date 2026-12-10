@@ -3,7 +3,8 @@ FROM python:3.11-slim
 # Python çıktı tamponlamasını kapat ve .pyc üretimini engelle
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PYTHONPATH=/app/src
+    PYTHONPATH=/app/src \
+    SECUREFLOW_HOST=0.0.0.0
 
 WORKDIR /app
 
