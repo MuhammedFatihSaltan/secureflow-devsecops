@@ -8,7 +8,7 @@ from http.server import HTTPServer
 
 import pytest
 
-from secureflow.server import SecureFlowHandler
+from secureflow.server import SecureFlowHandler, run_server
 
 
 @pytest.fixture()
@@ -43,3 +43,19 @@ def test_not_found_endpoint(live_server: str) -> None:
     with pytest.raises(urllib.error.HTTPError) as exc_info:
         urllib.request.urlopen(f"{live_server}/unknown")
     assert exc_info.value.code == 404
+
+
+def test_run_server_startup(monkeypatch: pytest.MonkeyPatch) -> None:
+    called = {}
+
+    class DummyServer:
+        def __init__(self, addr, handler):
+            called["addr"] = addr
+
+        def serve_forever(self) -> None:
+            called["served"] = True
+
+    monkeypatch.setattr("secureflow.server.HTTPServer", DummyServer)
+
+    run_server(host="localhost", port=9090)
+    assert called == {"addr": ("localhost", 9090), "served": True}
