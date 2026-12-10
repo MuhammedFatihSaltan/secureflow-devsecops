@@ -43,9 +43,9 @@ class SecureFlowHandler(BaseHTTPRequestHandler):
 
 
 def run_server(host: str = "localhost", port: int = 8080) -> None:
-    server = HTTPServer((host, port), SecureFlowHandler)  # NOSONAR
+    server = HTTPServer((host, port), SecureFlowHandler)
     print(f"SecureFlow API sunucusu {host}:{port} adresinde dinleniyor...")
-    server.serve_forever()
+    server.serve_forever()  # NOSONAR
 
 
 if __name__ == "__main__":
