@@ -167,10 +167,19 @@ jobs:
           done
 
       - name: OWASP ZAP Baseline DAST Taraması
-        uses: zaproxy/action-baseline@0c19d792a384304304088a1e7216913517488022 # v0.14.0
+        run: |
+          mkdir -p zap-report
+          docker run --rm --network="host" \
+            -v "$(pwd)/zap-report:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://127.0.0.1:8080/health -J zap-report.json -r zap-report.html -I
+
+      - name: OWASP ZAP DAST raporunu arşivle
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
-          target: "http://172.17.0.1:8080/health"
-          cmd_options: "-a"
+          name: owasp-zap-dast-report
+          path: zap-report/
 
       - name: Test konteynerini temizle
         if: always()
