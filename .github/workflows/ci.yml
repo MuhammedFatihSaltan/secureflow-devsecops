@@ -13,6 +13,9 @@ jobs:
   secret-scan:
     name: Gitleaks Secret Taraması
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
 
     steps:
       - name: Depo kodunu ve geçmişini indir
@@ -24,6 +27,13 @@ jobs:
         uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Gitleaks SARIF raporunu GitHub Security sekmesine yükle
+        if: always() && hashFiles('results.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: results.sarif
+          category: gitleaks-secret-scan
 
       - name: Gitleaks SARIF raporunu arşivle
         if: always() && hashFiles('results.sarif') != ''
@@ -86,6 +96,9 @@ jobs:
     name: Trivy Konteyner ve Bağımlılık Güvenlik Taraması
     runs-on: ubuntu-latest
     needs: sonarqube-scan
+    permissions:
+      contents: read
+      security-events: write
 
     steps:
       - name: Depo kodunu indir
@@ -101,6 +114,13 @@ jobs:
           format: "sarif"
           output: "trivy-fs-report.sarif"
           ignore-unfixed: true
+
+      - name: Dosya sistemi SARIF raporunu GitHub Security sekmesine yükle
+        if: always() && hashFiles('trivy-fs-report.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-fs-report.sarif
+          category: trivy-filesystem-scan
 
       - name: Dosya sistemi ve Dockerfile güvenlik kapısı kontrolü
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -124,6 +144,13 @@ jobs:
           format: "sarif"
           output: "trivy-image-report.sarif"
           ignore-unfixed: true
+
+      - name: Docker imajı SARIF raporunu GitHub Security sekmesine yükle
+        if: always() && hashFiles('trivy-image-report.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-image-report.sarif
+          category: trivy-container-image-scan
 
       - name: Docker imajı zafiyet güvenlik kapısı kontrolü
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -215,6 +242,19 @@ jobs:
             -t "${{ steps.meta.outputs.image_base }}:${{ github.sha }}" \
             -t "${{ steps.meta.outputs.image_base }}:${{ steps.meta.outputs.short_sha }}" \
             -t "${{ steps.meta.outputs.image_base }}:latest" .
+
+      - name: Üretim imajı için SBOM (SPDX) envanteri üret
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: "${{ steps.meta.outputs.image_base }}:${{ github.sha }}"
+          format: "spdx-json"
+          output: "secureflow-sbom.spdx.json"
+
+      - name: SBOM yazılım malzeme listesini arşivle
+        uses: actions/upload-artifact@v4
+        with:
+          name: secureflow-sbom-spdx
+          path: secureflow-sbom.spdx.json
 
       - name: İmajı GHCR kayıt defterine yükle
         run: |
