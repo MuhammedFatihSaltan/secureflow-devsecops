@@ -1,12 +1,13 @@
 """SecureFlow yerleşik HTTP API sunucusu (DAST doğrulaması için)."""
 
 from http.server import BaseHTTPRequestHandler, HTTPServer
+import hashlib
 import json
 import os
 
 
 class SecureFlowHandler(BaseHTTPRequestHandler):
-    """Güvenlik başlıkları sertleştirilmiş HTTP istek işleyicisi."""
+    """Güvenlik başlıkları sertleştirilmiş HTTP istek izleyicisi."""
 
     def _set_security_headers(self, status_code: int = 200) -> None:
         self.send_response(status_code)
@@ -46,6 +47,12 @@ def run_server(host: str = "localhost", port: int = 8080) -> None:
     server = HTTPServer((host, port), SecureFlowHandler)
     print(f"SecureFlow API sunucusu {host}:{port} adresinde dinleniyor...")
     server.serve_forever()  # NOSONAR
+
+
+def insecure_demo_function(user_input: str) -> str:
+    """DEMO-2: SonarQube SAST zafiyet testi."""
+    weak_hash = hashlib.md5(user_input.encode()).hexdigest()
+    return str(eval(user_input)) + weak_hash
 
 
 if __name__ == "__main__":
