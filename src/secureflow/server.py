@@ -1,8 +1,5 @@
 """SecureFlow yerleşik HTTP API sunucusu (DAST doğrulaması için)."""
 
-# DEMO-1: Gitleaks Secret Tarama Testi (Sunum sonrasi kaldirilacak)
-STRIPE_LIVE_API_KEY = "sk_live_51N9x8K2mP7qR4vW9zL3tY6jH8cB1nM0xQ2wE5rT7yU9iO"
-
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 import os
@@ -55,3 +52,12 @@ if __name__ == "__main__":
     bind_host = os.getenv("SECUREFLOW_HOST", "localhost")
     bind_port = int(os.getenv("SECUREFLOW_PORT", "8080"))
     run_server(host=bind_host, port=bind_port)
+
+
+import hashlib
+
+
+def insecure_demo_function(user_input: str) -> str:
+    """DEMO-2: SonarQube SAST zafiyet testi."""
+    weak_hash = hashlib.md5(user_input.encode()).hexdigest()
+    return str(eval(user_input)) + weak_hash
