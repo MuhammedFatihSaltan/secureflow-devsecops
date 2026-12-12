@@ -1,5 +1,8 @@
 """SecureFlow yerleşik HTTP API sunucusu (DAST doğrulaması için)."""
 
+# DEMO-1: Gitleaks Secret Tarama Testi (Sunum sonrasi kaldirilacak)
+AWS_SECRET_ACCESS_KEY = "AKIAIOSFODNN7EXAMPLE"
+
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 import os
