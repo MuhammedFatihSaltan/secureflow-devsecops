@@ -8,7 +8,6 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
   secret-scan:
@@ -191,6 +190,9 @@ jobs:
     runs-on: ubuntu-latest
     needs: dast-zap-scan
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write
 
     steps:
       - name: Depo kodunu indir
