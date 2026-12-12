@@ -168,3 +168,59 @@ Bu dosya proje süresince alınan teknik kararları, yapılan işlemleri, test s
   - CI boru hattı (`#19`) 2 dakika 17 saniyede tüm aşamalardan yeşil tik (`PASS`) alarak tamamlandı ve 4 denetim artifact'ı üretildi.
 - **Güvenlik Kararları ve Gerekçeleri:** Olası bir güvenlik kapısı ihlalinde dahi bulguların denetlenebilmesi için SARIF rapor arşivleme adımları `if: always()` ile güvence altına alındı.
 - **Proje Durumu:** Tüm fazlar (Faz 1–6) başarıyla tamamlandı; sistem üretime ve bitirme sunumuna hazır.
+
+---
+
+## Kayıt 8 — Faz 7: Yerleşik HTTP API ve OWASP ZAP Dinamik Güvenlik Taraması (DAST)
+
+* **Tarih / Aşama:** Faz 7 (Final Geliştirmeleri — DAST Entegrasyonu)
+* **İlgili Commit'ler:** `1511a36` (`#24`), `9cb5cc1` (`#25`), `499edc1` (`#26`), `f0fb06d` (`#27`), `6ad1073` (`#28`)
+* **Yapılan İşlemler:**
+  1. Dış bağımlılık ve yeni CVE riski yaratmamak için Python'ın yerleşik `http.server` modülüyle `/health` ve `/scan-status` uç noktalarını sunan `src/secureflow/server.py` oluşturuldu.
+  2. Yanıtlara `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Content-Security-Policy` ve `Cache-Control: no-store` güvenlik başlıkları eklendi.
+  3. `tests/test_server.py` ile uç noktaların ve güvenlik başlıklarının birim testleri yazıldı; `Dockerfile` konteyneri `8080` portunda API sunucusu olarak başlatacak şekilde güncellendi.
+  4. `.github/workflows/ci.yml` içine 5. güvenlik kapısı olarak `dast-zap-scan` işi eklendi.
+* **Karşılaşılan Hatalar ve Uygulanan Çözümler:**
+  * **Çalıştırma `#24` & `#25` (SonarQube SAST — Sabit IP ve HTTP Uyarısı):** `server.py` içindeki `"0.0.0.0"` sabit IP tanımı (`python:S1313`) ve `server.serve_forever()` satırındaki şifresiz HTTP uyarısı (`python:S5332`) nedeniyle Quality Gate başarısız oldu. Varsayılan host `localhost` olarak değiştirilip `SECUREFLOW_HOST` ortam değişkenine taşındı ve yerel test sunucusu satırına `# NOSONAR` açıklaması eklendi.
+  * **Çalıştırma `#26` (SonarQube Coverage — %45.31):** `sonar-project.properties` dosyasında test dizini kapsamadan dışlanmadığı için yeni kod kapsama oranı %80 sınırının altında kaldı. `sonar.coverage.exclusions=tests/**` ayarı ve `test_run_server_startup` birim testi eklenerek kapsama oranı **%91.43** seviyesine yükseltildi.
+  * **Çalıştırma `#27` (OWASP ZAP Action Çözümleme Hatası):** `zaproxy/action-baseline` eklentisine verilen commit hash'i bulunamadığı için adım başlatılamadı. Bunun yerine resmi `ghcr.io/zaproxy/zaproxy:stable` Docker imajı `--network="host"` parametresiyle doğrudan çalıştırıldı.
+* **Doğrulama Sonucu (`#28`):** Gitleaks, Pytest (%91.43 coverage), SonarQube Cloud (Quality Gate: Passed), Trivy ve OWASP ZAP DAST aşamalarının tamamı yeşil onay (`Success`) aldı ve `owasp-zap-dast-report` (JSON & HTML) GitHub Artifacts altında arşivlendi.
+
+---
+
+## Kayıt 9 — Faz 8: Sürekli Dağıtım (CD) ve GitHub Container Registry (GHCR) Yayınlama
+
+* **Tarih / Aşama:** Faz 8 (Sürekli Dağıtım ve İmaj Yayınlama)
+* **İlgili Commit'ler:** `4cd6d7b` (`#29`), `86fe627` (`#30`)
+* **Yapılan İşlemler:**
+  1. `.github/workflows/ci.yml` iş akışı `SecureFlow CI/CD` olarak güncellendi ve 6. aşama olarak `publish-ghcr` işi eklendi.
+  2. Dağıtım adımı `needs: dast-zap-scan` ve `if: github.event_name == 'push' && github.ref == 'refs/heads/main'` koşullarına bağlanarak, yalnızca `main` dalında 5 güvenlik kapısının tamamından geçen imajların yayınlanması garanti altına alındı.
+  3. Sıfır gizli bilgi (zero-secret) prensibiyle yerleşik `GITHUB_TOKEN` kullanılarak `ghcr.io/muhammedfatihsaltan/secureflow` altına tam SHA, kısa SHA ve `latest` etiketleriyle Docker imajları yüklendi.
+* **Karşılaşılan Hata ve Çözümü:**
+  * **Çalıştırma `#29` (SonarQube `githubactions:S8233` — En Az Yetki İlkesi):** `packages: write` yetkisi başlangıçta tüm iş akışı (`workflow`) düzeyinde tanımlandığı için SonarQube Quality Gate başarısız oldu. Yetki üst düzeyden kaldırılarak yalnızca `publish-ghcr` işi (`job`) düzeyine taşındı.
+* **Doğrulama Sonucu (`#30`):** 6 aşamalı CI/CD boru hattının tamamı 4 dakika 24 saniyede başarıyla tamamlandı ve üretim imajı GHCR paket deposuna yayınlandı.
+
+---
+
+## Kayıt 10 — Faz 9: GitHub Code Scanning SARIF Entegrasyonu ve SBOM Üretimi
+
+* **Tarih / Aşama:** Faz 9 (Merkezi Zafiyet Görünürlüğü ve Tedarik Zinciri Güvenliği)
+* **İlgili Commit'ler:** `2d436a0` (`#31`), `ca5da24` (`#32`), `cd33e3b` (`#33`)
+* **Yapılan İşlemler:**
+  1. `secret-scan` ve `trivy-scan` işlerine `security-events: write` yetkisi tanımlanarak Gitleaks ve Trivy `.sarif` raporlarının `github/codeql-action/upload-sarif@v3` ile doğrudan GitHub **Security -> Code scanning** sekmesine yüklenmesi sağlandı.
+  2. `publish-ghcr` aşamasında Trivy ile `spdx-json` formatında yazılım malzeme listesi (`secureflow-sbom.spdx.json`) üretilip `secureflow-sbom-spdx` adıyla arşivlendi.
+* **Karşılaşılan Hatalar ve Çözümler:**
+  * **Çalıştırma `#31` (SonarQube `githubactions:S7636`):** `run` bloğu içinde doğrudan `${{ secrets.GITHUB_TOKEN }}` genişletilmesi yerine resmi `docker/login-action` eklentisine geçildi.
+  * **Çalıştırma `#32` (SonarQube `githubactions:S7637`):** `docker/login-action@v3` sürüm etiketi yerine 40 karakterlik tam commit SHA (`9780b0c442fbb1117ed29e0efdff1e18412f7567`) ile sabitleme yapıldı.
+* **Doğrulama Sonucu (`#33`):** 6 aşamalı CI/CD boru hattı yeşil onay aldı; 5 adet rapor çıktısı (Artifacts) üretildi ve Code Scanning sekmesi aktifleştirildi.
+
+---
+
+## Kayıt 11 — Faz 10: Canlı Zafiyet Enjeksiyonu ve Güvenlik Kapısı Doğrulaması
+
+* **Tarih / Aşama:** Faz 10 (Shift-Left Güvenlik Kapıları Canlı Kanıt Testleri)
+* **Test Dalları / PR'lar:** `demo/security-gate-test` (`PR #4`), `demo/sast-gate-test` (`PR #5`)
+* **Uygulanan Senaryolar ve Sonuçlar:**
+  1. **Senaryo 1 — Gizli Anahtar (Secret) Enjeksiyonu:** `src/secureflow/server.py` içine sahte Stripe API anahtarı eklendi. İlk aşamada **GitHub Push Protection (`GH013`)** sunucu seviyesinde push işlemini reddetti; istisna sonrası **Gitleaks Secret Taraması** 22. saniyede sızıntıyı yakalayarak sonraki 5 aşamayı (`Pytest`, `SonarQube`, `Trivy`, `OWASP ZAP`, `GHCR`) iptal etti.
+  2. **Senaryo 2 — SAST Zafiyeti Enjeksiyonu:** Koda zayıf özetleme algoritması (`hashlib.md5`) ve uzaktan kod çalıştırma riski taşıyan `eval()` fonksiyonu eklendi. Gitleaks ve birim testlerini geçen kod, **SonarQube Cloud SAST Quality Gate** aşamasında 38. saniyede durdurularak konteyner derleme ve dağıtım adımlarına geçişi engellendi.
+* **Sonuç:** Güvenlik kapılarının (`Fail-Fast` prensibiyle) zafiyetli kodun üretime ulaşmasını uçtan uca engellediği kanıtlandı ve test dalları temizlenerek `main` dalına dönüldü.
