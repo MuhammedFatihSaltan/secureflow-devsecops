@@ -95,7 +95,7 @@ jobs:
   trivy-scan:
     name: Trivy Konteyner ve Bağımlılık Güvenlik Taraması
     runs-on: ubuntu-latest
-    needs: sonarqube-scan
+    needs: python-tests
     permissions:
       contents: read
       security-events: write
